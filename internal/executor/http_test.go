@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/rootly/edge-connector/internal/api"
 	"github.com/rootly/edge-connector/internal/config"
@@ -292,6 +295,46 @@ func TestHTTPExecutor_HeaderTemplates(t *testing.T) {
 	assert.Equal(t, "datadog", receivedHeaders.Get("X-Alert-Source"))
 	assert.Equal(t, "critical", receivedHeaders.Get("X-Alert-Severity"))
 	assert.Equal(t, "Bearer test-token-123", receivedHeaders.Get("Authorization"))
+}
+
+// Not parallel: it changes the global logger.
+func TestHTTPExecutor_DoesNotLogHeaderValues(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	var logs bytes.Buffer
+	logger := log.StandardLogger()
+	originalOut, originalLevel := logger.Out, logger.GetLevel()
+	log.SetOutput(&logs)
+	log.SetLevel(log.TraceLevel)
+	defer func() {
+		log.SetOutput(originalOut)
+		log.SetLevel(originalLevel)
+	}()
+
+	action := &config.Action{
+		ID:      "test_header_logging",
+		Type:    "http",
+		Timeout: 5,
+		HTTP: &config.HTTPAction{
+			URL:    server.URL,
+			Method: "POST",
+			Headers: map[string]string{
+				"Authorization": "Bearer secret-token",
+				"X-Api-Key":     "secret-api-key",
+			},
+		},
+	}
+
+	result := NewHTTPExecutor().Execute(context.Background(), action, api.Event{}, nil)
+
+	require.NoError(t, result.Error)
+	assert.Contains(t, logs.String(), "HTTP request headers")
+	assert.Contains(t, logs.String(), "X-Api-Key")
+	assert.NotContains(t, logs.String(), "secret-token")
+	assert.NotContains(t, logs.String(), "secret-api-key")
 }
 
 func TestHTTPExecutor_QueryParameters(t *testing.T) {
