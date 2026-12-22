@@ -1,0 +1,17 @@
+{
+  "registered": 1,
+  "failed": 1,
+  "deleted": 0,
+  "automatic_count": 1,
+  "callable_count": 0,
+  "registered_actions": {
+    "automatic": ["incident.created"],
+    "callable": []
+  },
+  "failures": [
+    {
+      "slug": "broken_action",
+      "errors": ["Trigger is not included in the list", "Name can't be blank"]
+    }
+  ]
+}

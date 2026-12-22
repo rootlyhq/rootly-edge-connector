@@ -1,0 +1,12 @@
+{
+  "registered": 2,
+  "failed": 0,
+  "deleted": 1,
+  "automatic_count": 1,
+  "callable_count": 1,
+  "registered_actions": {
+    "automatic": ["incident.created"],
+    "callable": ["hello"]
+  },
+  "failures": []
+}

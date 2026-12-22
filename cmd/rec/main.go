@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -117,16 +118,16 @@ func main() {
 			log.WithError(err).Warn("Failed to register actions with backend (continuing anyway)")
 		} else {
 			log.WithFields(log.Fields{
-				"automatic": resp.Registered.Automatic,
-				"callable":  resp.Registered.Callable,
-				"total":     resp.Registered.Total,
+				"automatic": resp.AutomaticCount,
+				"callable":  resp.CallableCount,
+				"total":     resp.Registered,
 				"failed":    resp.Failed,
 			}).Info("Successfully registered actions")
 			if resp.Failed > 0 {
 				for _, failure := range resp.Failures {
 					log.WithFields(log.Fields{
 						"action_slug": failure.Slug,
-						"reason":      failure.Reason,
+						"reason":      strings.Join(failure.Errors, "; "),
 					}).Warn("Failed to register action")
 				}
 			}
