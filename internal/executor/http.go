@@ -145,6 +145,7 @@ func (h *HTTPExecutor) Execute(ctx context.Context, action *config.Action, event
 	}
 
 	// Add headers
+	headerNames := make([]string, 0, len(action.HTTP.Headers))
 	for key, valueTemplate := range action.HTTP.Headers {
 		value, err := h.renderTemplate(valueTemplate, event)
 		if err != nil {
@@ -155,14 +156,11 @@ func (h *HTTPExecutor) Execute(ctx context.Context, action *config.Action, event
 			}
 		}
 		req.Header.Set(key, value)
+		headerNames = append(headerNames, key)
 	}
 
-	// Log all request headers at TRACE level
-	headerMap := make(map[string]string)
-	for key := range req.Header {
-		headerMap[key] = req.Header.Get(key)
-	}
-	log.WithField("headers", headerMap).Trace("HTTP request headers")
+	// Log only the header names, because any value can be a credential
+	log.WithField("header_names", headerNames).Trace("HTTP request headers")
 
 	log.WithFields(log.Fields{
 		"method":       method,
