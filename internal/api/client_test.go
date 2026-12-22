@@ -350,17 +350,11 @@ func TestClient_RegisterActions(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		// Mock backend response with categorization
 		json.NewEncoder(w).Encode(api.RegisterActionsResponse{
-			Registered: struct {
-				Automatic int `json:"automatic"`
-				Callable  int `json:"callable"`
-				Total     int `json:"total"`
-			}{
-				Automatic: 1, // Backend counted automatic actions
-				Callable:  1, // Backend counted callable actions
-				Total:     len(receivedRequest.Actions),
-			},
-			Failed:   0,
-			Failures: []api.ActionFailure{},
+			Registered:     len(receivedRequest.Actions),
+			AutomaticCount: 1, // Backend counted automatic actions
+			CallableCount:  1, // Backend counted callable actions
+			Failed:         0,
+			Failures:       []api.ActionFailure{},
 		})
 	}))
 	defer server.Close()
@@ -388,9 +382,9 @@ func TestClient_RegisterActions(t *testing.T) {
 	resp, err := client.RegisterActions(context.Background(), request)
 	require.NoError(t, err)
 
-	assert.Equal(t, 1, resp.Registered.Automatic)
-	assert.Equal(t, 1, resp.Registered.Callable)
-	assert.Equal(t, 2, resp.Registered.Total)
+	assert.Equal(t, 1, resp.AutomaticCount)
+	assert.Equal(t, 1, resp.CallableCount)
+	assert.Equal(t, 2, resp.Registered)
 	assert.Equal(t, 0, resp.Failed)
 	assert.Empty(t, resp.Failures)
 }
@@ -647,20 +641,14 @@ func TestClient_RegisterActions_PartialFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(api.RegisterActionsResponse{
-			Registered: struct {
-				Automatic int `json:"automatic"`
-				Callable  int `json:"callable"`
-				Total     int `json:"total"`
-			}{
-				Automatic: 1,
-				Callable:  0,
-				Total:     1,
-			},
-			Failed: 1,
+			Registered:     1,
+			AutomaticCount: 1,
+			CallableCount:  0,
+			Failed:         1,
 			Failures: []api.ActionFailure{
 				{
 					Slug:   "broken_action",
-					Reason: "Invalid configuration",
+					Errors: []string{"Invalid configuration"},
 				},
 			},
 		})
@@ -679,13 +667,13 @@ func TestClient_RegisterActions_PartialFailure(t *testing.T) {
 	resp, err := client.RegisterActions(context.Background(), request)
 	require.NoError(t, err)
 
-	assert.Equal(t, 1, resp.Registered.Automatic)
-	assert.Equal(t, 0, resp.Registered.Callable)
-	assert.Equal(t, 1, resp.Registered.Total)
+	assert.Equal(t, 1, resp.AutomaticCount)
+	assert.Equal(t, 0, resp.CallableCount)
+	assert.Equal(t, 1, resp.Registered)
 	assert.Equal(t, 1, resp.Failed)
 	assert.Len(t, resp.Failures, 1)
 	assert.Equal(t, "broken_action", resp.Failures[0].Slug)
-	assert.Equal(t, "Invalid configuration", resp.Failures[0].Reason)
+	assert.Equal(t, []string{"Invalid configuration"}, resp.Failures[0].Errors)
 }
 
 func TestClient_RegisterActions_NetworkError(t *testing.T) {
@@ -965,16 +953,8 @@ func TestClient_RegisterActions_EmptyActions(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(api.RegisterActionsResponse{
-			Registered: struct {
-				Automatic int `json:"automatic"`
-				Callable  int `json:"callable"`
-				Total     int `json:"total"`
-			}{
-				Automatic: 0,
-				Callable:  0,
-				Total:     0,
-			},
-			Failed: 0,
+			Registered: 0,
+			Failed:     0,
 		})
 	}))
 	defer server.Close()
@@ -986,7 +966,7 @@ func TestClient_RegisterActions_EmptyActions(t *testing.T) {
 	resp, err := client.RegisterActions(context.Background(), request)
 
 	require.NoError(t, err)
-	assert.Equal(t, 0, resp.Registered.Total)
+	assert.Equal(t, 0, resp.Registered)
 }
 
 func TestClient_RegisterActions_RateLimit(t *testing.T) {
@@ -1056,18 +1036,12 @@ func TestClient_RegisterActions_MultiStatus(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMultiStatus) // 207
 		json.NewEncoder(w).Encode(api.RegisterActionsResponse{
-			Registered: struct {
-				Automatic int `json:"automatic"`
-				Callable  int `json:"callable"`
-				Total     int `json:"total"`
-			}{
-				Automatic: 1,
-				Callable:  0,
-				Total:     1,
-			},
-			Failed: 1,
+			Registered:     1,
+			AutomaticCount: 1,
+			CallableCount:  0,
+			Failed:         1,
 			Failures: []api.ActionFailure{
-				{Slug: "failed_action", Reason: "Validation error"},
+				{Slug: "failed_action", Errors: []string{"Validation error"}},
 			},
 		})
 	}))
@@ -1085,7 +1059,7 @@ func TestClient_RegisterActions_MultiStatus(t *testing.T) {
 	resp, err := client.RegisterActions(context.Background(), request)
 	require.NoError(t, err)
 	assert.NotNil(t, resp)
-	assert.Equal(t, 1, resp.Registered.Total)
+	assert.Equal(t, 1, resp.Registered)
 	assert.Equal(t, 1, resp.Failed)
 }
 

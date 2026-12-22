@@ -94,21 +94,20 @@ type RegisterActionsRequest struct {
 
 // RegisterActionsResponse represents the response from POST /rec/v1/actions
 type RegisterActionsResponse struct {
-	Registered struct {
-		Automatic int `json:"automatic"`
-		Callable  int `json:"callable"`
-		Total     int `json:"total"`
-	} `json:"registered"`
 	RegisteredActions struct {
 		Automatic []string `json:"automatic"`
 		Callable  []string `json:"callable"`
 	} `json:"registered_actions"`
-	Failed   int             `json:"failed"`
-	Failures []ActionFailure `json:"failures"`
+	Failures       []ActionFailure `json:"failures"`
+	Registered     int             `json:"registered"`      // Total actions registered
+	AutomaticCount int             `json:"automatic_count"` // Registered actions triggered by events
+	CallableCount  int             `json:"callable_count"`  // Registered actions triggered by users
+	Deleted        int             `json:"deleted"`         // Stale actions removed by the backend
+	Failed         int             `json:"failed"`
 }
 
 // ActionFailure represents a failed action registration
 type ActionFailure struct {
-	Slug   string `json:"slug"`
-	Reason string `json:"reason"`
+	Slug   string   `json:"slug"`
+	Errors []string `json:"errors"`
 }

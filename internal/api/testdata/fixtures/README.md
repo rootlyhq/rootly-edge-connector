@@ -15,6 +15,11 @@ This directory contains JSON fixtures for API client tests.
 
   Each includes action parameters, entity references, and triggered_by user information.
 
+### Action Registration Responses
+
+- `register_actions_created.json` - 201 response from `POST /rec/v1/actions` with one automatic and one callable action registered.
+- `register_actions_partial_failure.json` - 207 response from `POST /rec/v1/actions` where one action failed validation.
+
 ## Usage
 
 These fixtures are loaded in tests using helper functions:
