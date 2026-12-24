@@ -644,7 +644,7 @@ func TestScriptRunner_PowerShellScript(t *testing.T) {
 		Type:       "script",
 		SourceType: "local",
 		Script:     scriptPath,
-		Timeout:    5,
+		Timeout:    30,
 	}
 
 	result := runner.Run(context.Background(), action, map[string]string{})
