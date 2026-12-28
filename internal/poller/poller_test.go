@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -389,6 +390,55 @@ func TestPoller_MaxRetriesExceeded(t *testing.T) {
 
 	// Should continue polling even after max retries
 	assert.Equal(t, 0, pool.Count())
+}
+
+func TestPoller_RestoresIntervalAfterRecovery(t *testing.T) {
+	tests := []struct {
+		name     string
+		failures int32
+	}{
+		{name: "recovers during backoff", failures: 3},
+		{name: "recovers after max retries exceeded", failures: 4},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var calls atomic.Int32
+
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if calls.Add(1) <= tt.failures {
+					w.WriteHeader(http.StatusUnauthorized) // 4xx, so the HTTP client does not retry
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(api.EventsResponse{Events: []api.Event{}})
+			}))
+			defer server.Close()
+
+			client := api.NewClient(server.URL, "", "test-key", "test")
+			cfg := &config.PollerConfig{
+				PollingWaitIntervalMs: 50,
+				MaxNumberOfMessages:   10,
+				VisibilityTimeoutSec:  30,
+				RetryOnError:          true,
+				MaxRetries:            3,
+				RetryBackoff:          "exponential",
+			}
+			p := poller.New(client, cfg, &mockWorkerPool{})
+
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			go func() { _ = p.Start(ctx) }()
+
+			// Wait for the first successful poll
+			require.Eventually(t, func() bool { return calls.Load() > tt.failures },
+				5*time.Second, 5*time.Millisecond)
+
+			// Five more polls take 250ms at the configured interval, 2s at the last backoff interval
+			assert.Eventually(t, func() bool { return calls.Load() >= tt.failures+6 },
+				time.Second, 5*time.Millisecond, "polling should return to the configured interval")
+		})
+	}
 }
 
 func TestPoller_MultiplePollCycles(t *testing.T) {

@@ -24,6 +24,7 @@ type Poller struct {
 	config     *config.PollerConfig
 	workerPool WorkerPool
 	retryCount int
+	backingOff bool // true while the ticker runs on a backoff interval
 }
 
 // New creates a new poller
@@ -44,7 +45,8 @@ func (p *Poller) Start(ctx context.Context) error {
 		"visibility_timeout":  p.config.VisibilityTimeoutSec,
 	}).Info("Starting poller")
 
-	ticker := time.NewTicker(time.Duration(p.config.PollingWaitIntervalMs) * time.Millisecond)
+	pollInterval := time.Duration(p.config.PollingWaitIntervalMs) * time.Millisecond
+	ticker := time.NewTicker(pollInterval)
 	defer ticker.Stop()
 
 	for {
@@ -59,8 +61,12 @@ func (p *Poller) Start(ctx context.Context) error {
 					p.handleError(err, ticker)
 				}
 			} else {
-				// Reset retry count on success
+				// Reset retry count and return to the configured interval on success
 				p.retryCount = 0
+				if p.backingOff {
+					ticker.Reset(pollInterval)
+					p.backingOff = false
+				}
 			}
 		}
 	}
@@ -162,4 +168,5 @@ func (p *Poller) handleError(err error, ticker *time.Ticker) {
 
 	// Reset ticker with new interval
 	ticker.Reset(backoffDuration)
+	p.backingOff = true
 }
